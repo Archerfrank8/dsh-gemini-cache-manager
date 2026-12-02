@@ -1,0 +1,7 @@
+{
+  "meta": {
+    "title": "Gemini 缓存",
+    "description": "通过本地透明代理，为 Gemini 原生协议路由提供确定性的显式上下文缓存。",
+    "detail": "docs/DETAIL.md"
+  }
+}

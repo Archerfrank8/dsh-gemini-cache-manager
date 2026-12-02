@@ -1,0 +1,67 @@
+{
+  "name": "dsh-gemini-cache-manager",
+  "version": "0.3.1",
+  "description": "Deterministic explicit prompt caching for Gemini routes in DeepSeek Harness, with a Settings panel.",
+  "type": "module",
+  "license": "MIT",
+  "keywords": [
+    "dsh",
+    "dsh-plugin",
+    "deepseek-harness",
+    "gemini",
+    "context-caching",
+    "prompt-caching",
+    "proxy"
+  ],
+  "repository": {
+    "type": "git",
+    "url": "https://github.com/Archerfrank8/dsh-gemini-cache-manager.git"
+  },
+  "homepage": "https://github.com/Archerfrank8/dsh-gemini-cache-manager#readme",
+  "bugs": {
+    "url": "https://github.com/Archerfrank8/dsh-gemini-cache-manager/issues"
+  },
+  "exports": {
+    ".": "./index.js",
+    "./client": "./client.js",
+    "./locale/*.json": "./locale/*.json",
+    "./icon": "./icon.svg",
+    "./cordis.patch.yml": "./cordis.patch.yml",
+    "./package.json": "./package.json"
+  },
+  "files": [
+    "index.js",
+    "client.js",
+    "proxy-server.js",
+    "cache-manager.js",
+    "debug-api.js",
+    "cordis.patch.yml",
+    "locale",
+    "docs",
+    "icon.svg",
+    "README.md",
+    "CHANGELOG.md",
+    "LICENSE",
+    "setup.mjs"
+  ],
+  "scripts": {
+    "test": "node --test"
+  },
+  "engines": {
+    "dsh": ">=0.2.0-rc.1 <0.3.0"
+  },
+  "dsh": {
+    "bundle": {
+      "patch": "./cordis.patch.yml"
+    },
+    "client": {
+      "platform": "web",
+      "inject": [
+        "@deepseek-ai/dsh-client-ui-settings"
+      ]
+    },
+    "compatibility": {
+      "dsh": ">=0.2.0-rc.1 <0.3.0"
+    }
+  }
+}

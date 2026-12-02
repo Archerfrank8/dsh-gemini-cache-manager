@@ -1,0 +1,5 @@
+node_modules/
+*.tgz
+*.log
+.DS_Store
+花费结构图.png

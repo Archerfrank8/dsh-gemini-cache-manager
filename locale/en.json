@@ -1,0 +1,7 @@
+{
+  "meta": {
+    "title": "Gemini Cache",
+    "description": "Adds deterministic explicit caching to Gemini native routes through a local transparent proxy.",
+    "detail": "docs/DETAIL.md"
+  }
+}
