@@ -1,5 +1,18 @@
 # Changelog
 
+## 0.3.2 — 2026-12-03
+
+- 安全：移除管理接口对 `Origin: null` 的放行（管理页改为 iframe 同源加载，不再需要），并给 `/ui` 加 `frame-ancestors` 限制与 `nosniff`。
+- 脱敏：`logError` 的 `context.reason` 也会过 `redact()`，避免上游报错回显的 key 落盘。
+- 默认日志目录改为 `~/.dsh-gemini-cache`（跨平台可用，不再硬编码本机路径）。
+- 修复字节级重复请求会重发最后一条消息的问题：改为跳过缓存、原样透传。
+- `minPrefixTokens` 门槛改为按实际可缓存前缀计算（不再把尾部新消息算进去）。
+- 移除 `MANAGE_PREFLIGHT` 调试日志，避免污染错误存档。
+- 镜像路由时同时复制内联 `apiKey`（不只 `apiKeyEnv`）。
+- 非 `generateContent` 的 POST 请求体现在会透传给上游。
+- README 增加「经济性估算」章节（公式、回本点与实测数据）。
+- 测试 35 项。
+
 ## 0.3.1 — 2026-12-03
 
 - 修复设置面板「启用所选 / 移除代理路由」报 `HMR transactions cannot be nested`：代理服务在插件启动时创建，其 socket 继承了 HMR 的 AsyncLocalStorage 标记；现在调用配置编辑器前用 `hmr.executing.exit()` 跳出继承上下文，并对编辑做串行与退避重试。

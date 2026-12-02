@@ -86,7 +86,7 @@ export class Store {
         status: context.status,
         tailTokens: context.tailTokens,
         hash8: context.hash8,
-        reason: context.reason,
+        reason: context.reason ? redact(String(context.reason)).slice(0, 160) : undefined,
       },
     }
     this.lastError = record
@@ -186,7 +186,6 @@ export class Store {
 const LOOPBACK_ORIGIN = /^https?:\/\/(127\.0\.0\.1|localhost)(:\d+)?$/i
 
 function originAllowed(origin) {
-  if (String(origin) === 'null') return true
   return Boolean(origin) && LOOPBACK_ORIGIN.test(String(origin))
 }
 
@@ -317,7 +316,6 @@ load();
 </script></body></html>`
 
 export function createDebugHandler({ store, manager, config, actions }) {
-  const seenOrigins = new Set()
   return async function handleDebug(req, res) {
     if (!req.url || !req.url.startsWith('/__gemini-cache/')) return false
     const origin = req.headers.origin
@@ -336,11 +334,6 @@ export function createDebugHandler({ store, manager, config, actions }) {
       return true
     }
     if (req.method === 'OPTIONS') {
-      const key = String(origin)
-      if (!seenOrigins.has(key)) {
-        seenOrigins.add(key)
-        store.logError('MANAGE_PREFLIGHT', 'origin=' + key, {})
-      }
       if (!originAllowed(origin)) {
         send(403, { error: 'origin not allowed' })
         return true
@@ -354,7 +347,12 @@ export function createDebugHandler({ store, manager, config, actions }) {
     const pathname = url.pathname
 
     if (pathname === '/__gemini-cache/ui') {
-      res.writeHead(200, { 'content-type': 'text/html; charset=utf-8', 'cache-control': 'no-store' })
+      res.writeHead(200, {
+        'content-type': 'text/html; charset=utf-8',
+        'cache-control': 'no-store',
+        'x-content-type-options': 'nosniff',
+        'content-security-policy': "frame-ancestors 'self' http://127.0.0.1:* http://localhost:*",
+      })
       res.end(UI_HTML)
       return true
     }

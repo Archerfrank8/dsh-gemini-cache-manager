@@ -90,6 +90,20 @@ test('retries once when the config editor reports a nested HMR transaction', asy
   assert.equal(attempts, 2)
 })
 
+test('apply copies an inline apiKey when the source uses one', async () => {
+  const editor = fakeEditor({
+    'gemini-native': {
+      apiKey: 'sk-inline',
+      api: 'google-generative-ai',
+      baseURL: 'https://gateway.example.com/gemini/v1beta',
+      models: [{ id: 'google/gemini-3.8-flash' }],
+    },
+  })
+  const actions = createHostActions(ctxWith(editor), { port: 18787 })
+  await actions.apply(['gemini-native'])
+  assert.equal(editor.snapshot().providers['gemini-native-proxy'].apiKey, 'sk-inline')
+})
+
 test('remove deletes only generated proxy routes', async () => {
   const editor = fakeEditor({
     'gemini-native': { api: 'google-generative-ai', baseURL: 'https://gateway.example.com/gemini/v1beta', models: [{ id: 'google/gemini-3.8-flash' }] },

@@ -79,7 +79,7 @@ test('buildCreatePlan drops the trailing user message', () => {
   assert.equal(plan.cacheContents.at(-1).role, 'model')
 })
 
-test('byte-identical retry keeps one tail message instead of sending empty contents', () => {
+test('byte-identical retry bypasses the cache instead of duplicating a message', () => {
   const manager = new CacheManager({ minPrefixTokens: 10 })
   const body = { contents: [MSG('user', 'q1'), MSG('model', 'a1'), MSG('user', 'q2'), MSG('model', 'a2')] }
   const create = manager.plan('google/gemini-3.8-flash', body)
@@ -94,9 +94,17 @@ test('byte-identical retry keeps one tail message instead of sending empty conte
     expiresAt: Date.now() + 600000,
   })
   const retry = manager.plan('google/gemini-3.8-flash', body)
-  assert.equal(retry.action, 'hit')
-  assert.equal(retry.tail.length, 1)
-  assert.equal(retry.tailStart, 3)
+  assert.equal(retry.action, 'skip')
+  assert.equal(retry.reason, 'NO_TAIL')
+})
+
+test('create gate counts only the cacheable prefix, not the trailing user turn', () => {
+  const manager = new CacheManager({ minPrefixTokens: 100 })
+  const body = { contents: [MSG('user', 'q1'), MSG('model', 'a1'), MSG('user', 'x'.repeat(2000))] }
+  const decision = manager.plan('google/gemini-3.8-flash', body)
+  assert.equal(decision.action, 'skip')
+  assert.equal(decision.reason, 'TOO_SMALL')
+  assert.ok(decision.prefixTokens < 100)
 })
 
 test('thrash guard engages after three rebuilds in the window', () => {

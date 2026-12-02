@@ -353,6 +353,25 @@ test('management CORS echoes loopback origins only', async () => {
       'access-control-request-method': 'POST',
     })
     assert.equal(denied.status, 403)
+
+    const opaque = await options(ctx.port, '/__gemini-cache/manage/apply', {
+      origin: 'null',
+      'access-control-request-method': 'POST',
+    })
+    assert.equal(opaque.status, 403)
+  } finally {
+    await ctx.close()
+  }
+})
+
+test('non-generateContent POST bodies reach the upstream', async () => {
+  const ctx = await setup()
+  try {
+    const res = await post(ctx.port, '/models/google/gemini-3.8-flash:countTokens', JSON.stringify({ contents: [{ role: 'user', parts: [{ text: 'hello' }] }] }))
+    assert.equal(res.status, 404)
+    const forwarded = ctx.mock.state.requests.find((item) => item.url.includes('countTokens'))
+    assert.ok(forwarded)
+    assert.equal(forwarded.body.contents[0].parts[0].text, 'hello')
   } finally {
     await ctx.close()
   }

@@ -1,4 +1,6 @@
 import { createHash } from 'node:crypto'
+import os from 'node:os'
+import path from 'node:path'
 
 export const DEFAULT_CONFIG = {
   enabled: true,
@@ -14,7 +16,7 @@ export const DEFAULT_CONFIG = {
   tailTokens: 20000,
   minPrefixTokens: 10000,
   maxRecords: 3,
-  logDir: 'D:\\AI work place\\gemini-cache-manager',
+  logDir: path.join(os.homedir(), '.dsh-gemini-cache'),
   notifyAgent: true,
   debugTrace: false,
   createTimeoutMs: 60000,
@@ -168,12 +170,12 @@ export class CacheManager {
 
     const record = this.findCompatible(modelId, chain, systemHash, toolsHash, toolConfigHash, now)
     if (record) {
-      let tailStart = record.chain.length
-      let tail = contents.slice(tailStart)
+      const tailStart = record.chain.length
+      const tail = contents.slice(tailStart)
       if (!tail.length) {
-        // A byte-identical retry would otherwise send empty contents; keep one message.
-        tailStart = Math.max(0, record.chain.length - 1)
-        tail = contents.slice(tailStart)
+        // A byte-identical repeat would need an empty `contents` array, which
+        // Gemini rejects; re-sending the last message duplicates it. Bypass.
+        return { action: 'skip', reason: 'NO_TAIL', prefixTokens }
       }
       const tailTokens = sumTokens(tail)
       const remaining = record.expiresAt - now
@@ -193,16 +195,18 @@ export class CacheManager {
     }
 
     this.stats.misses++
-    if (prefixTokens < config.minPrefixTokens) {
-      return { action: 'skip', reason: 'TOO_SMALL', prefixTokens }
-    }
-    if (now < this.backoffUntil) {
-      return { action: 'skip', reason: 'THRASH_BACKOFF', until: this.backoffUntil, prefixTokens }
-    }
-
     const createPlan = buildCreatePlan(modelId, body)
     if (!createPlan) return { action: 'skip', reason: 'NO_CACHEABLE_CONTENT' }
-    return { action: 'create', reason: 'MISS', ...createPlan, prefixTokens: createPlan.prefixTokens }
+    // Gate on what will actually be cached: the trailing user turn is not part
+    // of the cached prefix, so counting it would pass the gate and still hit the
+    // upstream's minimum-token rejection.
+    if (createPlan.prefixTokens < config.minPrefixTokens) {
+      return { action: 'skip', reason: 'TOO_SMALL', prefixTokens: createPlan.prefixTokens }
+    }
+    if (now < this.backoffUntil) {
+      return { action: 'skip', reason: 'THRASH_BACKOFF', until: this.backoffUntil, prefixTokens: createPlan.prefixTokens }
+    }
+    return { action: 'create', reason: 'MISS', ...createPlan }
   }
 
   findCompatible(modelId, chain, systemHash, toolsHash, toolConfigHash, now) {

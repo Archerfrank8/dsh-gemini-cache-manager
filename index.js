@@ -140,6 +140,7 @@ export function createHostActions(ctx, config) {
           providers[proxyName] = {
             displayName: proxyName,
             ...(source.apiKeyEnv ? { apiKeyEnv: source.apiKeyEnv } : {}),
+            ...(source.apiKey ? { apiKey: source.apiKey } : {}),
             api: 'google-generative-ai',
             baseURL: 'http://127.0.0.1:' + port,
             headers: { 'x-gemini-upstream': String(source.baseURL || '').replace(/\/$/, '') },

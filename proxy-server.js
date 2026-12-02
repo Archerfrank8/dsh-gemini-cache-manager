@@ -96,6 +96,27 @@ function targetUrl(base, parsed) {
   return `${base.protocol}//${base.hostname}:${base.port}${base.basePath}${parsed.pathname}${filterSearch(parsed.search)}`
 }
 
+/** Read a bounded request body; null when the limit is exceeded or the socket errors. */
+function collectBody(request, limit) {
+  return new Promise((resolve) => {
+    let size = 0
+    let tooBig = false
+    const chunks = []
+    request.on('data', (chunk) => {
+      if (tooBig) return
+      size += chunk.length
+      if (size > limit) {
+        tooBig = true
+        chunks.length = 0
+        return
+      }
+      chunks.push(chunk)
+    })
+    request.on('end', () => resolve(tooBig ? null : Buffer.concat(chunks)))
+    request.on('error', () => resolve(null))
+  })
+}
+
 function buildRequestHeaders(incoming, apiKey, upstreamHeader) {
   const headers = {}
   const internal = String(upstreamHeader || 'x-gemini-upstream').toLowerCase()
@@ -414,13 +435,23 @@ export function startProxy(userConfig = {}, runtime = {}) {
       if (request.method !== 'POST' || !parsed.target) {
         const controller = new AbortController()
         request.on('aborted', () => controller.abort())
+        let payload = null
+        if (request.method === 'POST') {
+          payload = await collectBody(request, config.hardMaxBodyBytes)
+          if (payload === null) {
+            store.logError('BODY_TOO_LARGE', 'non-generateContent body exceeds the hard limit', { path: parsed.pathname })
+            response.writeHead(413, { 'content-type': 'application/json; charset=utf-8' })
+            response.end(JSON.stringify({ error: 'request body too large' }))
+            return
+          }
+        }
         let upstream
         try {
           upstream = await fetchUpstream(
             targetUrl(base, parsed),
             request.method || 'GET',
             buildRequestHeaders(request.headers, apiKeyOf(request.headers, parsed.search), config.upstreamHeader),
-            null,
+            payload,
             controller.signal,
           )
         } catch (error) {
