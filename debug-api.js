@@ -239,6 +239,9 @@ button{padding:6px 12px;border-radius:8px;border:1px solid #3a3f47;background:#2
 button.primary{background:#3b82f6;border-color:#3b82f6;color:#fff}
 button:disabled{opacity:.5;cursor:not-allowed}
 @media (prefers-color-scheme:light){body{background:#fafafa;color:#1f2328}.card{border-color:#e1e4e8}.item{background:#f2f4f6}.muted{color:#6b7280}button{background:#f0f2f4;border-color:#d0d7de;color:#1f2328}button.primary{background:#3b82f6;border-color:#3b82f6;color:#fff}}
+.bar{height:4px;border-radius:2px;background:#2a2d34;overflow:hidden}
+.fill{height:100%;width:100%;background:#3b82f6;transition:width .4s linear}
+@media (prefers-color-scheme:light){.bar{background:#e5e7eb}}
 </style></head><body>
 <h2 style="margin:0 0 6px">Gemini 缓存代理</h2>
 <div id="status" class="muted">加载中…</div>
@@ -254,9 +257,14 @@ button:disabled{opacity:.5;cursor:not-allowed}
   <div id="msg"></div>
 </div>
 <div class="card"><div class="row"><b>已生效的代理路由</b></div><div id="proxies" class="muted">加载中…</div></div>
+<div class="card">
+  <div class="row"><b>缓存剩余时间</b><span class="muted" id="ttlHint" style="margin-left:auto"></span></div>
+  <div id="records" class="muted">加载中…</div>
+</div>
 <div class="muted">模型选择器里选带 (本地缓存) 的模型即启用缓存；选原模型即绕过。关掉本页不影响使用。</div>
 <script>
 var selected = {};
+var lastStatus = null;
 function $(id){return document.getElementById(id)}
 function text(tag, cls, value){var e=document.createElement(tag); if(cls) e.className=cls; e.textContent=value; return e}
 function api(path, opts){
@@ -270,6 +278,8 @@ function setMsg(kind, value){ var m=$('msg'); m.className = kind==='err'?'err':'
 function load(){
   setMsg('', '')
   var statusReq = api('/manage/status').then(function(s){
+    lastStatus = s;
+    renderRecords();
     $('status').textContent = '运行中 · 端口 ' + s.config.port + ' · 请求 ' + (s.stats.requests||0) + ' · 命中 ' + (s.stats.hits||0) + ' · 重建 ' + (s.stats.rebuilds||0) + ' · 记录 ' + (s.records||[]).length;
     return s.available ? api('/manage/scan') : null;
   }).then(function(scan){
@@ -300,6 +310,78 @@ function load(){
     });
   }).catch(function(e){ $('status').textContent='连不上代理'; setMsg('err','错误：'+e.message) });
 }
+function formatMs(ms){
+  if (ms <= 0) return '已过期';
+  var total = Math.floor(ms / 1000);
+  var m = Math.floor(total / 60);
+  var s = total % 60;
+  return (m < 10 ? '0' + m : m) + ':' + (s < 10 ? '0' + s : s);
+}
+function renderRecords(){
+  var box = $('records');
+  if (!box) return;
+  if (!lastStatus) { box.textContent = '加载中…'; return }
+  var records = lastStatus.records || [];
+  var cfg = lastStatus.config || {};
+  var ttl = (cfg.ttlSeconds || 2100) * 1000;
+  var refresh = (cfg.refreshBeforeSeconds || 300) * 1000;
+  var hint = $('ttlHint');
+  if (hint) hint.textContent = 'TTL ' + formatMs(ttl) + ' · 续建阈值 ' + formatMs(refresh);
+  box.textContent = '';
+  box.className = '';
+  if (!records.length) {
+    box.appendChild(text('div','muted','还没有缓存记录。大前缀命中后这里会出现倒计时。'));
+    return;
+  }
+  records.forEach(function(r){
+    var row = document.createElement('div');
+    row.className = 'item';
+    row.style.flexDirection = 'column';
+    row.style.gap = '4px';
+    var top = document.createElement('div');
+    top.className = 'row';
+    var left = document.createElement('span');
+    left.style.flex = '1';
+    left.appendChild(text('div','',(r.model||'') + ' · ' + (r.messages||0) + ' 条 · ' + (r.tokens||0) + ' tokens'));
+    left.appendChild(text('div','muted mono','#' + (r.prefixHash8||'') + ' · 命中 ' + (r.hits||0)));
+    var ttlEl = document.createElement('span');
+    ttlEl.className = 'mono';
+    ttlEl.setAttribute('data-expires', String(r.expiresAt||0));
+    ttlEl.setAttribute('data-refresh', String(refresh));
+    ttlEl.textContent = formatMs((r.expiresAt||0) - Date.now());
+    top.appendChild(left);
+    top.appendChild(ttlEl);
+    var bar = document.createElement('div');
+    bar.className = 'bar';
+    var fill = document.createElement('div');
+    fill.className = 'fill';
+    fill.setAttribute('data-expires', String(r.expiresAt||0));
+    fill.setAttribute('data-refresh', String(refresh));
+    fill.setAttribute('data-ttl', String(ttl));
+    bar.appendChild(fill);
+    row.appendChild(top);
+    row.appendChild(bar);
+    box.appendChild(row);
+  });
+  renderCountdowns();
+}
+function renderCountdowns(){
+  var els = document.querySelectorAll('[data-expires]');
+  for (var i = 0; i < els.length; i++) {
+    var el = els[i];
+    var remaining = Number(el.getAttribute('data-expires')) - Date.now();
+    var refresh = Number(el.getAttribute('data-refresh') || 0);
+    if (el.className === 'fill') {
+      var ttl = Number(el.getAttribute('data-ttl') || 0);
+      var pct = ttl > 0 ? Math.max(0, Math.min(100, remaining / ttl * 100)) : 0;
+      el.style.width = pct.toFixed(1) + '%';
+      el.style.background = remaining <= 0 ? '#f87171' : (remaining <= refresh ? '#fbbf24' : '#3b82f6');
+    } else {
+      el.textContent = formatMs(remaining);
+      el.style.color = remaining <= 0 ? '#f87171' : (remaining <= refresh ? '#fbbf24' : '');
+    }
+  }
+}
 function act(label, fn){
   setMsg('', '')
   return fn().then(function(r){ setMsg('ok', r.message || '已完成'); load() }).catch(function(e){ setMsg('err','错误：'+e.message) })
@@ -313,6 +395,8 @@ $('apply').onclick=function(){
 $('remove').onclick=function(){ act('', function(){ return api('/manage/remove',{method:'POST',body:'{}'}).then(function(r){ return {message:'已移除 '+r.removed+' 条代理路由'} }) }) };
 $('clear').onclick=function(){ act('', function(){ return api('/manage/clear-records',{method:'POST',body:'{}'}).then(function(r){ return {message:'已清空本地 '+r.cleared+' 条记录（远端缓存仍按 TTL 过期）'} }) }) };
 load();
+setInterval(renderCountdowns, 1000);
+setInterval(function(){ if (!document.hidden) load() }, 15000);
 </script></body></html>`
 
 export function createDebugHandler({ store, manager, config, actions }) {

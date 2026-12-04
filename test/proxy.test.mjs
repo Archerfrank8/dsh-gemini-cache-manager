@@ -384,6 +384,8 @@ test('management UI page is served from the proxy itself', async () => {
     assert.equal(res.status, 200)
     assert.match(String(res.headers['content-type']), /text\/html/)
     assert.match(res.text, /Gemini 缓存代理/)
+    assert.match(res.text, /缓存剩余时间/)
+    assert.match(res.text, /renderCountdowns/)
   } finally {
     await ctx.close()
   }
