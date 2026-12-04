@@ -435,7 +435,6 @@ export function createDebugHandler({ store, manager, config, actions }) {
         'content-type': 'text/html; charset=utf-8',
         'cache-control': 'no-store',
         'x-content-type-options': 'nosniff',
-        'content-security-policy': "frame-ancestors 'self' http://127.0.0.1:* http://localhost:*",
       })
       res.end(UI_HTML)
       return true

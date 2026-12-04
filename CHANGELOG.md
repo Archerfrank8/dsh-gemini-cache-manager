@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.3.3 — 2026-12-04
+
+- 修复 0.3.2 引入的回归：`/ui` 响应头里的 `frame-ancestors` 在 DSH 应用内会拦截 iframe（祖先链包含非 http 源），导致设置里的管理界面空白；移除该响应头，保留 `nosniff`。浏览器直接打开一直正常。
+
 ## 0.3.2 — 2026-12-03
 
 - 安全：移除管理接口对 `Origin: null` 的放行（管理页改为 iframe 同源加载，不再需要），并给 `/ui` 加 `frame-ancestors` 限制与 `nosniff`。
